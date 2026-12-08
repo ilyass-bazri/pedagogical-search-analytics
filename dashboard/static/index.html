@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Recherches sans résultat, par thème et par semaine</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<style>
+  :root {
+    --paper: #f4f6f9;
+    --ink: #1d2638;
+    --muted: #5a6478;
+    --line: #d5dae3;
+    --none: #eceff4;
+    /* red scale: share of searches that found nothing */
+    --r1: #fbe3e0; --r2: #f4b6ae; --r3: #e57a6e; --r4: #c8443a; --r5: #8f1f1a;
+    --bar: #7b8aa8;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--paper); color: var(--ink);
+    font: 1.0625rem/1.55 "Atkinson Hyperlegible", system-ui, sans-serif;
+  }
+  main { max-width: 72rem; margin: 0 auto; padding: 2.5rem 1.25rem 4rem; }
+  h1 { font-size: clamp(1.75rem, 4.2vw, 2.9rem); line-height: 1.15; margin: 0 0 .75rem; max-width: 30ch; font-weight: 700; }
+  h1 .pct { color: var(--r5); }
+  h2 { font-size: 1.3rem; margin: 3rem 0 .4rem; }
+  p { margin: 0 0 1rem; max-width: 68ch; }
+  .lede { color: var(--muted); font-size: 1.125rem; }
+  .note { color: var(--muted); font-size: .95rem; }
+
+  .legend { display: flex; flex-wrap: wrap; gap: .25rem 1rem; align-items: center; margin: .75rem 0 1rem; font-size: .9rem; color: var(--muted); }
+  .legend span { display: inline-flex; align-items: center; gap: .35rem; }
+  .legend i { width: 1.1rem; height: 1.1rem; border-radius: 3px; display: inline-block; }
+
+  .scroll { overflow-x: auto; border: 1px solid var(--line); border-radius: 8px; background: #fff; }
+  table { border-collapse: collapse; font-size: .9rem; min-width: 100%; }
+  caption { text-align: left; padding: .75rem 1rem; color: var(--muted); }
+  th, td { padding: 0; text-align: center; white-space: nowrap; }
+  thead th { font-weight: 400; color: var(--muted); padding: .4rem .3rem; font-size: .8rem; }
+  tbody th { position: sticky; left: 0; background: #fff; text-align: left; padding: .25rem .75rem; border-right: 1px solid var(--line); z-index: 1; }
+  tbody th button {
+    font: inherit; color: inherit; background: none; border: 0; padding: .3rem .4rem; margin-left: -.4rem;
+    border-radius: 4px; cursor: pointer; text-align: left; text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 3px;
+  }
+  tbody th button[aria-pressed="true"] { text-decoration-color: var(--ink); font-weight: 700; }
+  tbody tr.worst th { box-shadow: inset 4px 0 0 var(--r5); }
+  .hard { display: block; font-size: .78rem; color: var(--r5); }
+  td.cell { min-width: 3.4rem; height: 2.9rem; border: 2px solid #fff; border-radius: 6px; font-variant-numeric: tabular-nums; line-height: 1.15; }
+  td.cell small { display: block; font-size: .7rem; opacity: .8; }
+  td.total { padding: 0 .75rem; font-variant-numeric: tabular-nums; border-left: 1px solid var(--line); }
+
+  .chart-wrap { position: relative; height: 22rem; background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: 1rem; }
+  .status { padding: 1rem 1.25rem; border-radius: 8px; border: 1px solid var(--line); background: #fff; }
+  .status.error { border-color: var(--r4); }
+  button:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1 id="headline">Chargement des recherches…</h1>
+    <p class="lede" id="summary"></p>
+    <p class="note">Données fictives générées pour un projet d’école. Semaine ISO, du lundi au dimanche.</p>
+  </header>
+
+  <div id="status" role="status" hidden></div>
+
+  <section id="grid-section" hidden>
+    <h2>Part des recherches sans résultat, semaine par semaine</h2>
+    <p class="note">Chaque case donne le taux sans résultat et, en dessous, le nombre de recherches. Choisissez un thème pour voir son évolution.</p>
+    <div class="legend" aria-hidden="true">
+      <span><i style="background:var(--r1)"></i>moins de 10 %</span>
+      <span><i style="background:var(--r2)"></i>10–25 %</span>
+      <span><i style="background:var(--r3)"></i>25–40 %</span>
+      <span><i style="background:var(--r4)"></i>40–55 %</span>
+      <span><i style="background:var(--r5)"></i>55 % et plus</span>
+      <span><i style="background:var(--none)"></i>aucune recherche</span>
+    </div>
+    <div class="scroll" tabindex="0">
+      <table id="grid">
+        <caption>Thèmes classés du plus difficile au plus facile à trouver</caption>
+        <thead></thead><tbody></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section id="chart-section" hidden>
+    <h2 id="chart-title">Évolution</h2>
+    <p class="note">Barres : nombre de recherches. Ligne : taux sans résultat.</p>
+    <div class="chart-wrap"><canvas id="chart" role="img" aria-label="Évolution du thème choisi"></canvas></div>
+  </section>
+</main>
+
+<script>
+const pct = r => `${Math.round(r * 100)} %`;
+const fmt = n => n.toLocaleString("fr-FR");
+const shade = r => r < .10 ? "--r1" : r < .25 ? "--r2" : r < .40 ? "--r3" : r < .55 ? "--r4" : "--r5";
+const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
+let chart;
+
+async function getJSON(url) {
+  const res = await fetch(url);
+  const body = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(body.erreur || `Le serveur a répondu ${res.status}.`);
+  return body;
+}
+
+function showStatus(text, isError) {
+  const s = document.getElementById("status");
+  s.hidden = false; s.className = "status" + (isError ? " error" : ""); s.textContent = text;
+}
+
+function renderHeader(themes, grid) {
+  const worst = themes[0];
+  const total = themes.reduce((a, t) => a + t.nb_recherches, 0);
+  const zero = themes.reduce((a, t) => a + t.nb_sans_resultat, 0);
+  const weeks = [...new Set(grid.map(d => d.semaine))].sort();
+  const h = document.getElementById("headline");
+  h.textContent = `« ${worst.libellé} » : `;
+  const p = document.createElement("span"); p.className = "pct"; p.textContent = pct(worst.taux_sans_resultat);
+  h.append(p, " des recherches ne trouvent aucune ressource.");
+  document.getElementById("summary").textContent =
+    `Sur ${fmt(total)} recherches de ${weeks[0]} à ${weeks.at(-1)}, ${pct(zero / total)} restent sans résultat. ` +
+    `Les thèmes en tête du tableau manquent le plus de ressources.`;
+  return weeks;
+}
+
+function renderGrid(themes, grid, weeks) {
+  const byKey = new Map(grid.map(d => [`${d.thème_id}|${d.semaine}`, d]));
+  const table = document.getElementById("grid");
+  table.tHead.innerHTML = "<tr><th scope='col'>Thème</th>" +
+    weeks.map(w => `<th scope="col">${w.slice(5)}</th>`).join("") + "<th scope='col'>Total</th></tr>";
+  const tbody = table.tBodies[0];
+  tbody.innerHTML = "";
+  themes.forEach((t, i) => {
+    const tr = tbody.insertRow();
+    const hard = i < 3 && t.taux_sans_resultat >= .25;
+    if (hard) tr.className = "worst";
+    const th = document.createElement("th"); th.scope = "row";
+    const b = document.createElement("button");
+    b.textContent = t.libellé; b.dataset.id = t.thème_id; b.setAttribute("aria-pressed", "false");
+    b.addEventListener("click", () => selectTheme(t));
+    th.append(b);
+    if (hard) th.insertAdjacentHTML("beforeend", "<span class='hard'>difficile à trouver</span>");
+    tr.append(th);
+    for (const w of weeks) {
+      const d = byKey.get(`${t.thème_id}|${w}`);
+      const td = tr.insertCell(); td.className = "cell";
+      if (!d) {
+        td.style.background = "var(--none)"; td.innerHTML = "—<small>0</small>";
+        td.title = `${t.libellé}, ${w} : aucune recherche`;
+        continue;
+      }
+      const tone = shade(d.taux_sans_resultat);
+      td.style.background = `var(${tone})`;
+      if (tone === "--r4" || tone === "--r5") td.style.color = "#fff";
+      td.innerHTML = `${pct(d.taux_sans_resultat)}<small>${fmt(d.nb_recherches)}</small>`;
+      td.title = `${t.libellé}, ${w} : ${d.nb_sans_resultat} sans résultat sur ${d.nb_recherches} recherches`;
+    }
+    const tot = tr.insertCell(); tot.className = "total";
+    tot.innerHTML = `${pct(t.taux_sans_resultat)}<small style="display:block;font-size:.7rem">${fmt(t.nb_recherches)}</small>`;
+  });
+  document.getElementById("grid-section").hidden = false;
+}
+
+async function selectTheme(t) {
+  document.querySelectorAll("#grid tbody button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.id === t.thème_id)));
+  try {
+    const rows = await getJSON(`/api/evolution/${encodeURIComponent(t.thème_id)}`);
+    document.getElementById("chart-title").textContent = `Évolution : ${t.libellé}`;
+    document.getElementById("chart-section").hidden = false;
+    const data = {
+      labels: rows.map(r => r.semaine),
+      datasets: [
+        { type: "bar", label: "Recherches", data: rows.map(r => r.nb_recherches), backgroundColor: getComputedStyle(document.documentElement).getPropertyValue("--bar"), yAxisID: "y" },
+        { type: "line", label: "Taux sans résultat (%)", data: rows.map(r => Math.round(r.taux_sans_resultat * 1000) / 10), borderColor: "#8f1f1a", backgroundColor: "#8f1f1a", tension: .25, yAxisID: "y1" },
+      ],
+    };
+    if (chart) { chart.data = data; chart.update(); return; }
+    Chart.defaults.font.family = "'Atkinson Hyperlegible', system-ui, sans-serif";
+    chart = new Chart(document.getElementById("chart"), {
+      data,
+      options: {
+        maintainAspectRatio: false, animation: reduceMotion ? false : undefined,
+        interaction: { mode: "index", intersect: false },
+        scales: {
+          y: { beginAtZero: true, title: { display: true, text: "Recherches" } },
+          y1: { position: "right", beginAtZero: true, max: 100, grid: { drawOnChartArea: false }, title: { display: true, text: "Sans résultat (%)" } },
+        },
+      },
+    });
+  } catch (e) {
+    showStatus(`Impossible de charger l’évolution : ${e.message}`, true);
+  }
+}
+
+(async () => {
+  try {
+    const [themes, grid] = await Promise.all([getJSON("/api/top?n=1000"), getJSON("/api/grille")]);
+    if (!themes.length) {
+      document.getElementById("headline").textContent = "Aucune recherche chargée pour l’instant.";
+      showStatus("Lancez le job Hadoop (scripts/run_job.sh), puis le chargement (load/load_mongo.py), et rechargez la page.", false);
+      return;
+    }
+    const weeks = renderHeader(themes, grid);
+    renderGrid(themes, grid, weeks);
+    if (typeof Chart === "undefined") {
+      showStatus("Le graphique n’a pas pu être chargé (pas d’accès à Internet pour Chart.js). Le tableau reste à jour.", true);
+      return;
+    }
+    selectTheme(themes[0]);
+  } catch (e) {
+    document.getElementById("headline").textContent = "Les données ne sont pas disponibles.";
+    showStatus(e.message, true);
+  }
+})();
+</script>
+</body>
+</html>
