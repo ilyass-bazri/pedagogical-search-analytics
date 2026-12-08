@@ -48,7 +48,7 @@
   .hard { display: block; font-size: .78rem; color: var(--r5); }
   td.cell { min-width: 3.4rem; height: 2.9rem; border: 2px solid #fff; border-radius: 6px; font-variant-numeric: tabular-nums; line-height: 1.15; }
   td.cell small { display: block; font-size: .7rem; opacity: .8; }
-  td.total { padding: 0 .75rem; font-variant-numeric: tabular-nums; border-left: 1px solid var(--line); }
+  td.total { padding: 0 .75rem; font-variant-numeric: tabular-nums; font-weight: 700; border-right: 1px solid var(--line); }
 
   .chart-wrap { position: relative; height: 22rem; background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: 1rem; }
   .status { padding: 1rem 1.25rem; border-radius: 8px; border: 1px solid var(--line); background: #fff; }
@@ -129,8 +129,8 @@ function renderHeader(themes, grid) {
 function renderGrid(themes, grid, weeks) {
   const byKey = new Map(grid.map(d => [`${d.thème_id}|${d.semaine}`, d]));
   const table = document.getElementById("grid");
-  table.tHead.innerHTML = "<tr><th scope='col'>Thème</th>" +
-    weeks.map(w => `<th scope="col">${w.slice(5)}</th>`).join("") + "<th scope='col'>Total</th></tr>";
+  table.tHead.innerHTML = "<tr><th scope='col'>Thème</th><th scope='col'>Total</th>" +
+    weeks.map(w => `<th scope="col">${w.slice(5)}</th>`).join("") + "</tr>";
   const tbody = table.tBodies[0];
   tbody.innerHTML = "";
   themes.forEach((t, i) => {
@@ -144,6 +144,8 @@ function renderGrid(themes, grid, weeks) {
     th.append(b);
     if (hard) th.insertAdjacentHTML("beforeend", "<span class='hard'>difficile à trouver</span>");
     tr.append(th);
+    const tot = tr.insertCell(); tot.className = "total";
+    tot.innerHTML = `${pct(t.taux_sans_resultat)}<small style="display:block;font-size:.7rem">${fmt(t.nb_recherches)}</small>`;
     for (const w of weeks) {
       const d = byKey.get(`${t.thème_id}|${w}`);
       const td = tr.insertCell(); td.className = "cell";
@@ -158,8 +160,6 @@ function renderGrid(themes, grid, weeks) {
       td.innerHTML = `${pct(d.taux_sans_resultat)}<small>${fmt(d.nb_recherches)}</small>`;
       td.title = `${t.libellé}, ${w} : ${d.nb_sans_resultat} sans résultat sur ${d.nb_recherches} recherches`;
     }
-    const tot = tr.insertCell(); tot.className = "total";
-    tot.innerHTML = `${pct(t.taux_sans_resultat)}<small style="display:block;font-size:.7rem">${fmt(t.nb_recherches)}</small>`;
   });
   document.getElementById("grid-section").hidden = false;
 }
@@ -173,8 +173,8 @@ async function selectTheme(t) {
     const data = {
       labels: rows.map(r => r.semaine),
       datasets: [
-        { type: "bar", label: "Recherches", data: rows.map(r => r.nb_recherches), backgroundColor: getComputedStyle(document.documentElement).getPropertyValue("--bar"), yAxisID: "y" },
-        { type: "line", label: "Taux sans résultat (%)", data: rows.map(r => Math.round(r.taux_sans_resultat * 1000) / 10), borderColor: "#8f1f1a", backgroundColor: "#8f1f1a", tension: .25, yAxisID: "y1" },
+        { type: "bar", label: "Recherches", data: rows.map(r => r.nb_recherches), backgroundColor: getComputedStyle(document.documentElement).getPropertyValue("--bar"), yAxisID: "y", order: 1 },
+        { type: "line", label: "Taux sans résultat (%)", data: rows.map(r => Math.round(r.taux_sans_resultat * 1000) / 10), borderColor: "#8f1f1a", backgroundColor: "#8f1f1a", tension: .25, borderWidth: 3, yAxisID: "y1", order: 0 },  // order 0 = drawn above the bars
       ],
     };
     if (chart) { chart.data = data; chart.update(); return; }
