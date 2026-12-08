@@ -4,10 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Recherches sans résultat, par thème et par semaine</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet">
-<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script src="vendor/chart.umd.min.js"></script><!-- Chart.js 4.4.1, MIT, served locally so the demo works offline -->
 <style>
   :root {
     --paper: #f4f6f9;
@@ -22,7 +19,7 @@
   * { box-sizing: border-box; }
   body {
     margin: 0; background: var(--paper); color: var(--ink);
-    font: 1.0625rem/1.55 "Atkinson Hyperlegible", system-ui, sans-serif;
+    font: 1.0625rem/1.55 system-ui, "Segoe UI", Ubuntu, Roboto, sans-serif;
   }
   main { max-width: 72rem; margin: 0 auto; padding: 2.5rem 1.25rem 4rem; }
   h1 { font-size: clamp(1.75rem, 4.2vw, 2.9rem); line-height: 1.15; margin: 0 0 .75rem; max-width: 30ch; font-weight: 700; }
@@ -181,7 +178,7 @@ async function selectTheme(t) {
       ],
     };
     if (chart) { chart.data = data; chart.update(); return; }
-    Chart.defaults.font.family = "'Atkinson Hyperlegible', system-ui, sans-serif";
+    Chart.defaults.font.family = getComputedStyle(document.body).fontFamily;
     chart = new Chart(document.getElementById("chart"), {
       data,
       options: {
@@ -209,7 +206,7 @@ async function selectTheme(t) {
     const weeks = renderHeader(themes, grid);
     renderGrid(themes, grid, weeks);
     if (typeof Chart === "undefined") {
-      showStatus("Le graphique n’a pas pu être chargé (pas d’accès à Internet pour Chart.js). Le tableau reste à jour.", true);
+      showStatus("Le graphique n’a pas pu être chargé (fichier vendor/chart.umd.min.js introuvable). Le tableau reste à jour.", true);
       return;
     }
     selectTheme(themes[0]);

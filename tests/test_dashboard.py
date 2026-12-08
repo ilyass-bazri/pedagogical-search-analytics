@@ -49,3 +49,5 @@ def test_page_is_served(coll):  # noqa: F811
     res = create_app(coll).test_client().get("/")
     assert res.status_code == 200
     assert b"Recherches sans r" in res.data
+    assert b"https://" not in res.data  # works offline: no CDN
+    assert create_app(coll).test_client().get("/vendor/chart.umd.min.js").status_code == 200
