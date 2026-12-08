@@ -1,0 +1,2 @@
+# code runs in the Linux VM: keep LF so shell scripts and Hadoop Streaming work
+* text=auto eol=lf

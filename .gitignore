@@ -1,0 +1,13 @@
+# secrets
+.env
+
+# python
+.venv/
+__pycache__/
+.pytest_cache/
+
+# generated data and job outputs
+data/out/
+*.jsonl
+themes.csv
+logs/
